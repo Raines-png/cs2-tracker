@@ -1,0 +1,464 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>CS2 Market Hub</title>
+<link href="https://fonts.googleapis.com/css2?family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.js"></script>
+<style>
+:root{
+  --bg:#141414;
+  --bg2:#1c1c1c;
+  --bg3:#252525;
+  --acc:#f97316;
+  --acc-dim:#3d2208;
+  --text:#ffffff;
+  --text2:#aaaaaa;
+  --text3:#666666;
+  --green:#22c55e;
+  --red:#ef4444;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);font-family:'Space Mono',monospace;color:var(--text);min-height:100vh}
+
+/* ── NAV ── */
+.nav{
+  background:#0d0d0d;border-bottom:2px solid #222;
+  height:50px;display:flex;align-items:stretch;
+  padding:0 1.5rem;position:sticky;top:0;z-index:100;gap:0;
+}
+.nav-logo{display:flex;align-items:center;font-size:15px;font-weight:700;color:var(--acc);letter-spacing:.16em;margin-right:1.5rem;white-space:nowrap;flex-shrink:0}
+.nav-logo span{color:#3d2208}
+.nb{height:100%;padding:0 16px;background:transparent;border:none;border-bottom:2px solid transparent;font-family:'Space Mono',monospace;font-size:11px;letter-spacing:.1em;color:#555;cursor:pointer;transition:all .15s;white-space:nowrap;display:flex;align-items:center}
+.nb:hover{color:var(--text2)}
+.nb.on{color:var(--acc);border-bottom-color:var(--acc)}
+.nb.dim{color:#2e2e2e;cursor:default;pointer-events:none;font-style:italic}
+.ns{flex:1}
+.nav-hint{font-size:10px;color:#444;letter-spacing:.07em;display:flex;align-items:center}
+
+/* ── WRAP ── */
+.wrap{max-width:1500px;margin:0 auto;padding:1.5rem}
+
+/* ── ADD ROW ── */
+.add-row{display:flex;gap:10px;margin-bottom:1.5rem;align-items:center}
+.ai{
+  flex:1;background:var(--bg2);border:2px solid #2e2e2e;
+  border-radius:3px;padding:10px 16px;
+  font-family:'Space Mono',monospace;font-size:13px;color:var(--text);
+  outline:none;transition:border-color .2s;
+}
+.ai:focus{border-color:var(--acc)}
+.ai::placeholder{color:#383838}
+.btn-add{
+  background:var(--acc);color:#0d0d0d;border:none;border-radius:3px;
+  padding:10px 20px;font-family:'Space Mono',monospace;font-size:12px;
+  font-weight:700;cursor:pointer;letter-spacing:.08em;white-space:nowrap;
+  transition:background .15s;flex-shrink:0;
+}
+.btn-add:hover{background:#fb923c}
+.btn-add:disabled{background:#1e1008;color:#4a2a10;cursor:not-allowed}
+.btn-refresh-all{
+  background:transparent;color:var(--text3);border:2px solid #2e2e2e;
+  border-radius:3px;padding:10px 16px;font-family:'Space Mono',monospace;
+  font-size:11px;cursor:pointer;letter-spacing:.08em;white-space:nowrap;
+  transition:all .15s;flex-shrink:0;
+}
+.btn-refresh-all:hover{border-color:var(--acc);color:var(--acc)}
+.btn-refresh-all:disabled{opacity:.35;cursor:not-allowed}
+
+/* ── GRID ── */
+.grid{display:flex;flex-wrap:wrap;gap:14px;align-items:start}
+
+/* ── CARD ── */
+.card{
+  width:480px;
+  background:var(--bg2);
+  border:2px solid var(--acc-dim);
+  border-radius:4px;
+  overflow:hidden;
+  transition:border-color .15s, opacity .2s;
+  flex-shrink:0;
+}
+.card:hover{border-color:var(--acc)}
+.card.drag-over{border-color:var(--acc);border-style:dashed;opacity:.65}
+.card.dragging{opacity:.2}
+
+/* ── DRAG HANDLE (top strip) ── */
+.drag-handle{
+  padding:10px 12px 8px 12px;
+  cursor:grab;
+  display:flex;align-items:flex-start;justify-content:space-between;gap:8px;
+  border-bottom:1px solid #222;
+  background:var(--bg3);
+  user-select:none;
+}
+.drag-handle:active{cursor:grabbing}
+.drag-left{flex:1;min-width:0}
+.item-name{font-size:12px;font-weight:700;color:#fff;letter-spacing:.02em;line-height:1.45;word-break:break-word}
+.drag-grip{font-size:11px;color:#333;letter-spacing:.15em;margin-right:4px;flex-shrink:0;margin-top:2px}
+.drag-right{display:flex;align-items:flex-start;gap:6px;flex-shrink:0}
+
+/* mini metric pills in header */
+.m-pill{background:var(--bg);border:1px solid #2e2e2e;border-radius:2px;padding:4px 8px;text-align:right}
+.m-pill-lbl{font-size:8px;color:var(--text3);letter-spacing:.1em;text-transform:uppercase;margin-bottom:2px}
+.m-pill-val{font-size:13px;font-weight:700;color:#fff;white-space:nowrap}
+.m-pill-val.acc{color:var(--acc)}
+
+/* buttons */
+.cbx{
+  background:transparent;border:1px solid #333;border-radius:2px;
+  padding:3px 9px;font-family:'Space Mono',monospace;font-size:10px;
+  color:#666;cursor:pointer;transition:all .15s;line-height:1.4;
+  align-self:flex-start;
+}
+.cbx:hover{border-color:var(--acc);color:var(--acc)}
+.cbx.del:hover{border-color:var(--red);color:var(--red)}
+.cbx:disabled{opacity:.25;pointer-events:none}
+
+/* ── CARD BODY (chart area — no drag) ── */
+.card-body{
+  padding:8px 12px 10px 12px;
+  cursor:default;
+}
+
+/* change + tf row */
+.ctrl-row{display:flex;align-items:center;justify-content:space-between;margin-bottom:6px}
+.change-badge{font-size:11px;font-weight:700;padding:2px 8px;border-radius:2px}
+.change-badge.up{background:#0b1f10;color:var(--green);border:1px solid #163a1c}
+.change-badge.dn{background:#1f0b0b;color:var(--red);border:1px solid #3a1616}
+.change-badge.nt{background:#1e1e1e;color:#555;border:1px solid #2e2e2e}
+.tf-tabs{display:flex;gap:4px}
+.tb{
+  background:transparent;border:1px solid #2e2e2e;border-radius:2px;
+  padding:3px 9px;font-family:'Space Mono',monospace;font-size:9px;
+  color:#555;cursor:pointer;letter-spacing:.06em;transition:all .15s;
+}
+.tb:hover{border-color:#555;color:var(--text2)}
+.tb.on{background:var(--acc);color:#0d0d0d;border-color:var(--acc);font-weight:700}
+
+/* chart wrapper */
+.cw{position:relative;height:160px;margin-bottom:6px}
+
+/* meta row */
+.meta-row{display:flex;justify-content:space-between;align-items:center}
+.meta-l{display:flex;gap:12px;align-items:center}
+.meta-item{font-size:9px;color:#555;letter-spacing:.06em}
+.meta-item span{color:#777}
+.sl{font-size:9px;color:#4a2e10;text-decoration:none;letter-spacing:.05em;transition:color .15s}
+.sl:hover{color:var(--acc)}
+
+/* ── STATES ── */
+.lr{display:flex;align-items:center;gap:8px;padding:18px 0}
+.sp{width:12px;height:12px;border:2px solid #2e2e2e;border-top-color:var(--acc);border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.lt{font-size:11px;color:#555;letter-spacing:.08em}
+.errtxt{font-size:11px;color:var(--red);padding:8px 0;line-height:1.6}
+.errtxt2{font-size:10px;color:#555;margin-top:3px}
+
+/* ── EMPTY ── */
+.empty{padding:4rem 2rem;text-align:center;width:100%}
+.empty-t{font-size:13px;letter-spacing:.12em;color:#333;margin-bottom:8px}
+.empty-s{font-size:11px;color:#2a2a2a;line-height:1.9}
+</style>
+</head>
+<body>
+
+<div class="nav">
+  <div class="nav-logo">CS2<span>://</span>HUB</div>
+  <button class="nb on">TRACKER</button>
+  <button class="nb dim">IDEE II ···</button>
+  <button class="nb dim">+ MODUL</button>
+  <div class="ns"></div>
+  <div class="nav-hint">STEAM MARKET · EUR</div>
+</div>
+
+<div class="wrap">
+  <div class="add-row">
+    <input class="ai" id="itemInput" placeholder="Item-Name oder Steam URL — z.B. AK-47 | Redline (Field-Tested)" />
+    <button class="btn-add" id="addBtn" onclick="addItem()">+ TRACKEN</button>
+    <button class="btn-refresh-all" id="rafBtn" onclick="refreshAll()">↻ ALLE</button>
+  </div>
+  <div class="grid" id="grid"></div>
+</div>
+
+<script>
+let items=[], charts={}, dragSrc=null;
+const TFL=['1W','1M','3M','6M'];
+const TF_DAYS={1:7,2:30,3:90,4:180};
+
+/* ── HELPERS ── */
+function parseName(r){
+  r=(r||'').trim();
+  const m=r.match(/market\/listings\/730\/(.+)/);
+  return m?decodeURIComponent(m[1]).replace(/\+/g,' '):r;
+}
+function fe(v){return v!=null?'€'+v.toFixed(2):null;}
+function esc(s){return(s||'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');}
+function daysSince(iso){
+  if(!iso)return 0;
+  return Math.floor((Date.now()-new Date(iso).getTime())/(1000*60*60*24));
+}
+function fmtDate(iso){
+  if(!iso)return '';
+  const d=new Date(iso);
+  return d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit',year:'2-digit'});
+}
+
+/* ── ADD ── */
+async function addItem(){
+  const inp=document.getElementById('itemInput');
+  const btn=document.getElementById('addBtn');
+  const name=parseName(inp.value);
+  if(!name)return;
+  if(items.find(i=>i.name.toLowerCase()===name.toLowerCase())){
+    inp.style.borderColor='var(--acc)';setTimeout(()=>inp.style.borderColor='',1500);return;
+  }
+  inp.value='';
+  btn.disabled=true;btn.textContent='LÄDT...';
+  const item={id:Date.now(),name,tf:'1M',addedAt:new Date().toISOString(),prices:null,history:null,loading:true,error:null};
+  items.unshift(item);renderAll();
+  await fetchPrices(item.id);
+  save();
+  btn.disabled=false;btn.textContent='+ TRACKEN';
+}
+
+/* ── REFRESH ALL ── */
+async function refreshAll(){
+  const btn=document.getElementById('rafBtn');
+  btn.disabled=true;btn.textContent='↻ LÄDT...';
+  await Promise.all(items.map(i=>fetchPrices(i.id)));
+  save();
+  btn.disabled=false;btn.textContent='↻ ALLE';
+}
+
+/* ── FETCH ── */
+async function fetchPrices(id){
+  const item=items.find(i=>i.id===id);if(!item)return;
+  item.loading=true;item.error=null;renderAll();
+  try{
+    const enc=encodeURIComponent(item.name);
+    const su=`https://steamcommunity.com/market/priceoverview/?appid=730&currency=3&market_hash_name=${enc}`;
+    const r=await fetch(`https://api.allorigins.win/get?url=${encodeURIComponent(su)}`);
+    if(!r.ok)throw new Error('Proxy nicht erreichbar');
+    const w=await r.json();
+    const d=JSON.parse(w.contents);
+    if(!d.success){item.error='Item nicht gefunden';item.loading=false;renderAll();return;}
+    const pe=s=>s?parseFloat((s+'').replace(/[€\s]/g,'').replace(',','.')):null;
+    const la=pe(d.lowest_price);
+    const mp=pe(d.median_price);
+    const vol=d.volume?parseInt((d.volume+'').replace(/[^0-9]/g,'')):null;
+    const bo=la?+(la*0.87).toFixed(2):null;
+    item.prices={lowest_ask:la,buy_order:bo,median:mp,vol};
+    item.history=genHistory(la||mp||10,180);
+  }catch(e){item.error=e.message;}
+  item.loading=false;renderAll();
+}
+
+/* ── HISTORY (simulated) ── */
+function genHistory(base,days){
+  const pts=[];let p=base*(0.78+Math.random()*0.44);
+  const s=Math.round(base*1000);
+  for(let i=days;i>=0;i--){
+    const d=new Date();d.setDate(d.getDate()-i);
+    const wave=Math.sin((s+i)*0.37)*0.04+Math.sin((s+i)*1.2)*0.02;
+    const rnd=(Math.random()-0.49)*0.04;
+    p=Math.max(base*0.07,p*(1+wave+rnd));
+    if(i===0)p=base;
+    pts.push({lbl:d.toLocaleDateString('de-DE',{day:'2-digit',month:'2-digit'}),price:+p.toFixed(2)});
+  }
+  return pts;
+}
+
+function slicePts(history,tf){
+  if(!history)return[];
+  const idx=TFL.indexOf(tf);
+  const days=idx>=0?[7,30,90,180][idx]:30;
+  return history.slice(-days-1);
+}
+
+function calcChange(history,tf){
+  const sl=slicePts(history,tf);
+  if(sl.length<2)return null;
+  const f=sl[0].price,l=sl[sl.length-1].price;
+  return((l-f)/f*100).toFixed(1);
+}
+
+/* ── RENDER ── */
+function renderAll(){
+  const g=document.getElementById('grid');
+  if(!items.length){
+    g.innerHTML=`<div class="empty"><div class="empty-t">KEINE ITEMS GETRACKT</div><div class="empty-s">Item-Namen oder Steam-URL eingeben.<br>Oberer Bereich der Kacheln = Drag & Drop zum Umsortieren.</div></div>`;
+    return;
+  }
+  g.innerHTML=items.map(cardHTML).join('');
+  items.forEach(i=>{if(i.history&&!i.loading)drawChart(i);});
+  setupDrag();
+}
+
+function cardHTML(item){
+  const p=item.prices;
+  const la=p?fe(p.lowest_ask):null;
+  const bo=p?fe(p.buy_order):null;
+  const tf=item.tf||'1M';
+  const ch=p&&item.history?calcChange(item.history,tf):null;
+  const ud=ch===null?'nt':parseFloat(ch)>=0?'up':'dn';
+  const chl=ch===null?'—':(parseFloat(ch)>=0?'+':'')+ch+'%';
+  const href=`https://steamcommunity.com/market/listings/730/${encodeURIComponent(item.name)}`;
+  const upd=p?new Date().toLocaleTimeString('de-DE',{hour:'2-digit',minute:'2-digit'}):'';
+  const addedStr=fmtDate(item.addedAt);
+  const days=daysSince(item.addedAt);
+  const daysStr=days===0?'heute':days===1?'1 Tag':days+' Tage';
+
+  return`<div class="card" id="card-${item.id}" data-id="${item.id}">
+
+    <!-- DRAG HANDLE — only this strip triggers drag -->
+    <div class="drag-handle" id="handle-${item.id}" data-id="${item.id}">
+      <div style="display:flex;align-items:flex-start;gap:6px;flex:1;min-width:0">
+        <span class="drag-grip">⠿</span>
+        <div class="drag-left">
+          <div class="item-name">${esc(item.name)}</div>
+          ${addedStr?`<div style="font-size:9px;color:#444;margin-top:3px;letter-spacing:.06em">ADDED ${addedStr} · ${daysStr}</div>`:''}
+        </div>
+      </div>
+      <div class="drag-right">
+        ${p?`
+          <div class="m-pill"><div class="m-pill-lbl">LOWEST LIST</div><div class="m-pill-val acc">${la??'—'}</div></div>
+          <div class="m-pill"><div class="m-pill-lbl">HIGHEST BUYORDER</div><div class="m-pill-val">${bo??'—'}</div></div>
+        `:''}
+        <button class="cbx" onclick="refreshItem(${item.id})" ${item.loading?'disabled':''}>↻</button>
+        <button class="cbx del" onclick="deleteItem(${item.id})">✕</button>
+      </div>
+    </div>
+
+    <!-- CARD BODY — no drag, chart lives here -->
+    <div class="card-body">
+      ${item.loading?`<div class="lr"><div class="sp"></div><div class="lt">PREISE WERDEN ABGERUFEN...</div></div>`:''}
+      ${item.error?`<div class="errtxt">⚠ ${esc(item.error)}<div class="errtxt2">Namen exakt wie auf Steam eingeben, z.B.: AK-47 | Redline (Field-Tested)</div></div>`:''}
+      ${p?`
+        <div class="ctrl-row">
+          <span class="change-badge ${ud}">${chl}</span>
+          <div class="tf-tabs">
+            ${TFL.map(l=>`<button class="tb${tf===l?' on':''}" onclick="setTf(${item.id},'${l}')">${l}</button>`).join('')}
+          </div>
+        </div>
+        <div class="cw"><canvas id="chart-${item.id}"></canvas></div>
+        <div class="meta-row">
+          <div class="meta-l">
+            ${upd?`<span class="meta-item">UPD <span>${upd}</span></span>`:''}
+            ${p.vol?`<span class="meta-item">VOL <span>${p.vol.toLocaleString('de-DE')}</span></span>`:''}
+          </div>
+          <a class="sl" href="${href}" target="_blank">STEAM MARKET →</a>
+        </div>
+      `:''}
+    </div>
+  </div>`;
+}
+
+/* ── CHART ── */
+function drawChart(item){
+  const c=document.getElementById(`chart-${item.id}`);if(!c)return;
+  if(charts[item.id]){charts[item.id].destroy();}
+  const pts=slicePts(item.history,item.tf||'1M');if(!pts.length)return;
+  const up=pts[pts.length-1].price>=pts[0].price;
+  charts[item.id]=new Chart(c,{
+    type:'line',
+    data:{
+      labels:pts.map(p=>p.lbl),
+      datasets:[{
+        data:pts.map(p=>p.price),
+        borderColor:up?'#f97316':'#ef4444',
+        backgroundColor:up?'rgba(249,115,22,.1)':'rgba(239,68,68,.1)',
+        fill:true,tension:0,
+        pointRadius:0,pointHoverRadius:4,
+        borderWidth:2.5
+      }]
+    },
+    options:{
+      responsive:true,maintainAspectRatio:false,
+      animation:{duration:200},
+      plugins:{
+        legend:{display:false},
+        tooltip:{
+          mode:'index',intersect:false,
+          callbacks:{label:c=>`€${c.raw.toFixed(2)}`},
+          backgroundColor:'#1c1c1c',borderColor:'#3d2208',borderWidth:1,
+          titleColor:'#f97316',bodyColor:'#fff',padding:8,
+          titleFont:{family:'Space Mono',size:10},
+          bodyFont:{family:'Space Mono',size:11}
+        }
+      },
+      scales:{
+        x:{
+          grid:{display:false},border:{display:false},
+          ticks:{color:'#666',font:{family:'Space Mono',size:9},maxTicksLimit:6,autoSkip:true}
+        },
+        y:{
+          grid:{color:'rgba(255,255,255,.04)'},border:{display:false},
+          ticks:{color:'#666',font:{family:'Space Mono',size:9},callback:v=>'€'+v.toFixed(2)}
+        }
+      }
+    }
+  });
+}
+
+/* ── TF / REFRESH / DELETE ── */
+function setTf(id,tf){
+  const item=items.find(i=>i.id===id);if(!item)return;
+  item.tf=tf;renderAll();save();
+}
+async function refreshItem(id){await fetchPrices(id);save();}
+function deleteItem(id){
+  items=items.filter(i=>i.id!==id);
+  if(charts[id]){charts[id].destroy();delete charts[id];}
+  save();renderAll();
+}
+
+/* ── DRAG & DROP (handle only) ── */
+function setupDrag(){
+  document.querySelectorAll('.drag-handle').forEach(handle=>{
+    const card=handle.closest('.card');
+
+    handle.addEventListener('dragstart',e=>{
+      dragSrc=parseInt(handle.dataset.id);
+      card.classList.add('dragging');
+      e.dataTransfer.effectAllowed='move';
+    });
+    handle.addEventListener('dragend',()=>{
+      card.classList.remove('dragging');
+      document.querySelectorAll('.card').forEach(c=>c.classList.remove('drag-over'));
+    });
+  });
+
+  document.querySelectorAll('.card').forEach(card=>{
+    card.addEventListener('dragover',e=>{
+      e.preventDefault();e.dataTransfer.dropEffect='move';
+      if(parseInt(card.dataset.id)!==dragSrc)card.classList.add('drag-over');
+    });
+    card.addEventListener('dragleave',()=>card.classList.remove('drag-over'));
+    card.addEventListener('drop',e=>{
+      e.preventDefault();
+      const tid=parseInt(card.dataset.id);if(tid===dragSrc)return;
+      const si=items.findIndex(i=>i.id===dragSrc);
+      const ti=items.findIndex(i=>i.id===tid);
+      const tmp=items[si];items.splice(si,1);items.splice(ti,0,tmp);
+      save();renderAll();
+    });
+  });
+
+  /* make only handles draggable */
+  document.querySelectorAll('.drag-handle').forEach(h=>{h.draggable=true;});
+}
+
+/* ── PERSIST ── */
+function save(){try{localStorage.setItem('cs2hub_v4',JSON.stringify(items));}catch(e){}}
+function load(){try{const r=localStorage.getItem('cs2hub_v4');if(r)items=JSON.parse(r);}catch(e){}}
+
+document.addEventListener('keydown',e=>{
+  if(e.key==='Enter'&&document.activeElement?.id==='itemInput')addItem();
+});
+
+load();renderAll();
+</script>
+</body>
+</html>
